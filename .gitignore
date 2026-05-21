@@ -1,0 +1,19 @@
+# R-related files
+.Rhistory
+.RData
+.Rproj.user/
+*.Rproj
+
+# CSV data files (optional - remove this line if you want to track them)
+*.csv
+
+# macOS
+.DS_Store
+
+# IDE
+.vscode/
+.idea/
+
+# Temporary files
+*.tmp
+*~

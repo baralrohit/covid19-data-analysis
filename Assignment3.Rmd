@@ -1,0 +1,455 @@
+---
+
+```{r}
+#importing libraries
+library(tidyverse)
+library(ggplot2)
+library(caret)
+library(GGally)
+```
+Part A Data Science Questions
+
+```{r}
+#1 From your understanding of ethical data science, mention three principles of a code of ethics that any data scientist should consider.
+
+#a Data Privacy - A data scientist should always recognize what information is sensitive and personal, as well as how to use it. When customer data is gathered without consent, it needs to be removed as the information could make the data individually traceable. Always consent of the owner should be taken before gathering the data.
+
+#b Outcomes and results - A data scientist must adequately describe the findings of the data science to the customer in order for them to be able to make an informed decision. The data should not be changes or hampered to display better results.
+
+#c Transparency -  While Gather the data, the consent as well as the data transparency should be present that is the owner should know how and for what reasons the data is going to be used.
+```
+
+```{r}
+#2)To build a visualization using the ggplot2 library, we use the following template:
+
+# the ggplot is used to display a visual based on given data it has following arguments
+
+#a) Data - The data that is been used for analysis it can be a dataframe or a tibble
+
+#b) Aesthetic mapping - Its the x and y variable that is represented on the visual axis. We can also define color, size in this parameter
+
+#c) Geometry - It is the type of visual that the user wants to represent for eg line chart , box plot or bar graph
+
+
+```
+
+```{r}
+# 3) Describe three properties of the correlation coefficient of two variables
+
+#Correlation coefficient is used to show the relationship between two or more variables
+#Types - Positive correlation and negative correaltion 
+#Properties - 
+# The correlation coefficient is still measured using the same unit as the two variables.
+# The variance and the coefficient of correlation always have the same sign.
+#The correlation coefficient's numerical value will range from -1 to 1.
+```
+```{r}
+#4
+# The coefficients explains that for increase in every unit(inch in this case) fathers height the son's height will increases by 0.5
+```
+
+Part B Data Preparation, exploring and modelling
+
+Task 1: Data Preparation and Wrangling
+
+```{r}
+
+#1. Load and read the data from the CSV files and store them into dataframes named appropriately.
+
+# using the read_csv to store the data into dataframe
+covid19_df <- read_csv("Covid19.csv")
+tests_df  <- read_csv("Tests.csv")
+countries_df <- read_csv("Countries.csv")
+recovered_df <-  read_csv("Recovered.csv")
+
+```
+
+```{r}
+#2.Tidy up the dataframe driven from the file “Recovered.csv” to be compatible with the dataframe driven from the file “Covid19.csv”, i.e., every observation should have a record of recovered patients in one country in a single day.
+# Checking the number of rows and columns so that the proper number can be given to gather function
+dim(recovered_df)
+recovered_df <- recovered_df %>% gather(Date, Recovered, 2:106)
+head(recovered_df)
+```
+```{r}
+#3.Change the column names in the dataframes were loaded from the following files accordingly.
+
+#Using the vector to assign the col names
+
+colnames(covid19_df) <- c("Code","Country","Continent","Date","NewCases","NewDeaths")
+colnames(tests_df) <- c("Code","Date","NewTests")
+colnames(countries_df) <- c("Code","Country","Population","GDP","GDPCapita")
+colnames(recovered_df) <- c("Country","Date","Recovered")
+
+```
+```{r}
+#4.Ensure that all dates variables are of date data type and with the same format across the dataframes
+
+# Checing the data type using str
+str(covid19_df)
+head(covid19_df)
+```
+```{r}
+str(tests_df)
+head(tests_df)
+```
+```{r}
+str(countries_df)
+head(countries_df)
+```
+```{r}
+#Only the date in recovered is not in proper format
+str(recovered_df)
+head(recovered_df)
+recovered_df$Date <- as.Date(recovered_df$Date,"%Y.%m.%d")
+head(recovered_df)
+```
+
+```{r}
+#5.
+#Using the merge to add some addition columns in main dataframe
+covid19_df <-  merge(covid19_df, recovered_df, all.x = TRUE)
+covid19_df <-  merge(covid19_df, countries_df, all.x = TRUE)
+covid19_df <-  merge(covid19_df, tests_df, all.x = TRUE)
+```
+
+```{r}
+#6.
+# Checking the number of NA and replacing it with 0
+# There are some null values
+colSums(is.na(covid19_df)) 
+covid19_df[is.na(covid19_df)] <- 0
+
+```
+
+```{r}
+colSums(is.na(tests_df))
+tests_df[is.na(tests_df)] <- 0
+```
+```{r}
+colSums(is.na(recovered_df))
+recovered_df[is.na(recovered_df)] <- 0
+```
+```{r}
+colSums(is.na(countries_df))
+countries_df[is.na(countries_df)] <- 0
+```
+
+
+```{r}
+#7
+library(lubridate)
+```
+
+```{r}
+#Creating the Month and week column using the date column
+covid19_df <- covid19_df %>% mutate(Month = lubridate::month(Date))
+covid19_df <- covid19_df %>% mutate(Week = lubridate::week(Date))
+head(covid19_df)
+```
+Task 2: Exploratory Data Analysis:
+
+```{r}
+#1 The cumsum function is used to modify values for 4 new columns in the main data frame using mutate, which is arranged by date, county, and grupedby date.
+covid19_df <- covid19_df %>% arrange(Date,Country) %>% group_by(Country) %>% mutate(CumCases = cumsum(NewCases)) %>% mutate(CumDeaths = cumsum(NewDeaths)) %>% mutate(CumRecovered = cumsum(Recovered)) %>% mutate(CumTests = cumsum(NewTests))
+head(covid19_df)
+```
+
+```{r}
+#2 Two new columns are added in the data frame which shows active cases and fatality rate(%)
+covid19_df <- covid19_df %>% mutate(Active = (CumCases - (CumDeaths + CumRecovered)),Fatality = (CumDeaths / CumCases)*100)
+head(covid19_df)
+```
+```{r}
+#3 Using the mutate function adding 4 columns based on the given formula of per million 
+covid19_df <- covid19_df %>% mutate(Cases_1M_Pop = CumCases*(10^6) / Population,Deaths_1M_Pop = CumDeaths*(10^6) / Population,Recovered_1M_Pop = CumRecovered*(10^6) / Population,Tests_1M_Pop = CumTests*(10^6) / Population)
+head(covid19_df)
+```
+
+```{r}
+#4 Selected two columns from dataframe and using which.ax function to get the date and the newdeaths
+high_date_death <- covid19_df[,c("Date","NewDeaths")] %>% group_by(Date) %>% arrange(desc(NewDeaths))
+high_date_death[which.max(high_date_death$NewDeaths),]
+```
+```{r}
+#5
+visual_1 <- covid19_df %>% group_by(Date)
+
+ggplot(visual_1,aes(x = Date)) + 
+  geom_line(aes(y = log(CumCases), colour = "CumCases")) + 
+  geom_line(aes(y = log(CumDeaths), colour = "CumDeaths")) + 
+  geom_line(aes(y = log(CumRecovered), colour = "CumRecovered")) +
+  geom_line(aes(y = log(CumTests), colour = "CumTests")) 
+```
+
+```{r}
+#6 data is filtered for the date 5th May 2020
+lastDay_data <- covid19_df %>% filter(Date == "2020-05-05")
+lastDay_data
+```
+```{r}
+#7 Arrange the data i.e. active ,cumcases , fatality and cumtests and using head to et the top 10
+top10activeW <- head(lastDay_data %>% arrange(desc(Active)),n=10)
+
+```
+```{r}
+top10casesW <- head(lastDay_data %>% arrange(desc(CumCases)),n=10)
+```
+```{r}
+top10fatalityW <- head(lastDay_data %>% arrange(desc(Fatality)),n=10)
+```
+```{r}
+top10testMW <- head(lastDay_data %>% arrange(desc(CumTests)),n=10)
+```
+
+
+```{r}
+#8 Last Day data is Grouped by continent and 1st new cases ,death columns are selected using select function and in 2nd  cumulative values are selected
+lastDay_data %>% group_by(Continent) %>% select(NewCases,NewDeaths,Recovered,NewTests)
+lastDay_data %>% group_by(Continent) %>% select(CumCases,CumDeaths,CumRecovered,CumTests)
+```
+```{r}
+top10casesW
+```
+
+```{r}
+#9
+#Using the 7th question as reference to filter out the top 10 countries based on cum cases and then using the ggplot 
+top10_countries <- covid19_df %>% filter(Code == "USA"|Code == "ESP"|
+                                           Code == "ITA"|Code == "GBR"|
+                                           Code == "DEU"|Code == "RUS"|
+                                           Code == "FRA"|Code == "TUR"|
+                                           Code == "BRA"|Code == "IRN")
+# The top 10 countries are filtered in the main dataframe and line chart is plotted by taking log of cumcases
+ggplot(top10_countries,aes(top10_countries$Date,log(top10_countries$CumCases),color = Country))+
+  geom_line()+
+  geom_point()+
+  labs(x = "Months",y = "CumCases in log")+
+  ggtitle("Month wise total number of cases by top 1 countries")
+```
+```{r}
+top10activeW
+```
+```{r}
+#10
+#Using the 7th question as reference to filter out the top 10 countries based on cum cases and then using the ggplot 
+top10_countries2 <- covid19_df %>% filter(Code == "USA"|Code == "GBR"|
+                                           Code == "RUS"|Code == "ITA"|
+                                           Code == "ESP"|Code == "FRA"|
+                                           Code == "BRA"|Code == "TUR"|
+                                           Code == "NLD"|Code == "IND")
+
+
+#The top 10 countries are filtered in the main dataframe
+# We have to create a subgraph for each country so we have implemented the facet_wrap so each sub graph will have active, new cases, recovered and new deaths
+ggplot(top10_countries2,aes(x = Date)) + 
+  geom_line(aes(y = log(Active)), color = "blue") +
+  geom_line(aes(y = log(NewCases)), color = "blue")  +
+  geom_line(aes(y = log(Recovered)), color = "green") +
+  geom_line(aes(y = log(NewDeaths)), color = "red") + 
+  labs(title = "Cases",
+       subtitle = "(From Top 10 countries.)",
+       y = "Log of cases", x = "Date", 
+  color = "Legend") +
+  facet_wrap(~ Country)
+```
+
+
+```{r}
+top10testMW
+```
+
+
+```{r}
+#11
+
+#Using the 7th question as reference to filter out the top 10 countries based on total test and then using the ggplot 
+top10_countries3 <- covid19_df %>% filter(Code == "USA"|Code == "RUS"|
+                                           Code == "DEU"|Code == "ITA"|
+                                           Code == "ESP"|Code == "TUR"|
+                                           Code == "IND"|Code == "GBR"|
+                                           Code == "CAN"|Code == "FRA")
+
+
+#The top 10 countries are filtered in the main dataframe
+# We have to create a 
+graph_11 <- top10_countries3[,c("Country","CumCases","CumTests","Recovered")]
+
+data_g <- graph_11 %>% gather(metric,value, -Country)
+
+
+ggplot(data_g,aes(x = Country,y = log(value),group = metric,color = metric))+
+         geom_bar(stat="identity",)+
+          labs(title = "Cases",
+       subtitle = "(From Top 10 countries.)",
+       y = "Log of cases", x = "Date") +
+  theme(axis.text.x = element_text(angle = 90))
+         
+```
+```{r}
+conti_1 <- lastDay_data %>% group_by(Continent) %>% select(CumCases,CumDeaths,CumRecovered,CumTests)
+```
+```{r}
+conti_1
+```
+
+
+
+```{r}
+#12 
+
+#Using the 8th question for dataframe
+conti_1 <- lastDay_data %>% group_by(Continent) %>% select(CumCases,CumDeaths,CumRecovered,CumTests)
+
+# using the gather function and implementing the ggplot to visual boxplot for stats anaysis
+data_g2 <- conti_1 %>% gather(metric,value, -Continent)
+
+
+ggplot(data_g2,aes(x = Continent,y = log(value),group = metric,color = metric))+
+         geom_boxplot(outlier.colour="black", outlier.shape=16,
+             outlier.size=2, notch=FALSE)+
+          labs(title = "Statistics of all continents",
+       subtitle = "(Cases by date as per Continenets)",
+       y = "Log of cases", x = "Date") +
+  theme(axis.text.x = element_text(angle = 90))
+```
+
+Task 3
+
+```{r}
+#1
+#Createing a a new dataframe for to find correltion 
+cor_data <- lastDay_data[,c("CumCases", "CumTests", "Population","GDP","GDPCapita")]
+
+```
+
+```{r}
+#2
+# Using the ggcor plot to get the correlation between variables
+ggcorr(cor_data, label = TRUE, label_alpha = TRUE)
+```
+
+```{r}
+#3
+# Using geom histogram to get a distribution of the cummulative cases
+ggplot(cor_data,aes(CumCases)) +
+  geom_histogram(aes(y = ..density..),fill = "#03fcfc", color= "black")+
+  
+  geom_density(color = "blue")
+```
+
+```{r}
+#4
+#Using the caTools package instead of caret as it was giving error
+#install.packages("caTools")
+library(caTools)
+
+```
+```{r}
+#Splitting the data into a ratio of 0.65 which is our train data and 0.35 whch is our test data the rows are randomly sampled in this ratio
+set.seed(123)
+split = sample.split(cor_data$CumCases,SplitRatio = 0.65)
+```
+
+```{r}
+#Assinging the split data to train and test
+train_set = subset(cor_data,split == TRUE)
+test_set = subset(cor_data,split == FALSE)
+```
+
+```{r}
+train_set
+```
+```{r}
+test_set
+```
+```{r}
+#5
+# Applying the linear regression model to train the train_set but with only 1 independent variable
+ml_1 <- lm(CumCases ~ GDP, train_set)
+
+```
+```{r}
+# Predicting the test data
+test_set2 <- test_set[,c("CumCases" ,"GDP")]
+test_set2$y_pred <- predict(ml_1,test_set2)
+```
+
+```{r}
+# using the rsme we are evaluating the model based  on  the actual and predicted values
+actual <-  test_set2$CumCases
+preds <-  test_set2$y_pred
+RMSE(preds,actual)
+sqrt(mean((preds - actual)^2))
+```
+```{r}
+sqrt(mean((preds - actual)^2))
+```
+
+
+```{r}
+#6
+#Applying the linear regression model to train the train_set but with all independent variable
+ml_2 <- lm(CumCases ~ GDP +  CumTests + Population + GDPCapita, train_set)
+```
+```{r}
+# Predicting the test data
+test_set3 <- test_set
+test_set3$y_pred <- predict(ml_2,test_set3)
+```
+```{r}
+# using the rsme we are evaluating the model based  on  the actual and predicted values
+actual3 <-  test_set3$CumCases
+preds3 <-  test_set3$y_pred
+RMSE(preds3,actual3)
+sqrt(mean((preds3 - actual3)^2))
+```
+
+```{r}
+#7
+#Interpret model 1
+summary(ml_1)
+summary(ml_2)
+```
+```{r}
+plot(ml_1)
+```
+```{r}
+plot(ml_2)
+```
+```{r}
+# The 1st model is created using the single independent variable while the 2nd model is created using multiple independent variables. Both the models have preformed well as the r square value is more than 0.5 so both the models can be used for prediction.
+# In my view, model 2 should be used as it has more variables and in some cases several factors can impact the GDP, also it depends on the situation consider this case,the Cumcases and GDP has high correlation.
+# While in this situation the RMSE value of model 2 is lower indicating a better fit model. So basically, model selection depends on the business problem that we are trying to solve, how the data is collected and interpreted as well as on the predictor variables how significant they are to the target variable.
+```
+
+
+
+Task 4
+```{r}
+# 1) Objective
+
+# The main objective is to prepare the data for the dashboard so that proper visuals and charts can be created for insights and analysis, which can help use deliver a proper story to the audience. Depending on the current on we only have data of 1st wave but we have to plan a dashboard for different waves so more data about the waves is required.
+
+# 2) List of Data Sources to augment the existing data
+
+#For more data we can use government information portals and sites, hospital databases, world health organisation also ECDC as known as European Center for Disease Prevention and Control.
+#But while collecting the data from this sites we have to be careful about the data type and the variables that are present in the databases also we have to check that no personal information of the patients is accessible so that no ethical issues are breached 
+
+# 3) Set of figures/tables to show in the dashboard:
+
+# For figures we can use bar chart, map visual, line chart and pie chart
+# By using bar chart we can analysis different countries and number of total covid cases, recovered cases, new cases. We can get top N number with respect to vaccination rate or mortality rate
+# By using map visual it will be easier for the audience to see the whole world in a glance and we can use color grading with respect to number of cases the country with higher number of cases will be shown in dark red while less number countries will have a lighter shade of red.
+# By using line chart we can get a trend of the covid cases w.r.t to year, month, quarter or on daily basis as we can implement algorithm to predict the future trend of the covid cases
+
+#4) Analysis strategy
+# For analysis I will focus on the different variants of the virus and their mortality rate. How the virus evolves in different seasons? Along with this it is also necessary to know during which period the which it becomes more active.
+
+# To get a better analysis we can also check the historical data of some other similar virus so hat we can get a understanding of the trend that covid might follow.
+
+
+
+```
+
+
